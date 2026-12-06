@@ -1,0 +1,4 @@
+*.o
+gpufetch
+*.pkg.tar.zst
+src/*.o

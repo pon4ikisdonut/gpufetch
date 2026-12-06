@@ -1,0 +1,32 @@
+# Maintainer: pon4ikisdonut
+pkgname=gpufetch-git
+pkgver=0.2.0.r0.g0000000
+pkgrel=1
+pkgdesc="Simple CLI tool in C to display GPU architecture and hardware info (like cpufetch)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/pon4ikisdonut/gpufetch"
+license=('MIT')
+depends=('glibc' 'hwdata')
+optdepends=('curl: for -f/--fake online GPU database lookup')
+makedepends=('gcc' 'make' 'git')
+provides=('gpufetch')
+conflicts=('gpufetch')
+source=("git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+    cd "$srcdir/gpufetch"
+    printf "0.1.0.r%s.g%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+    cd "$srcdir/gpufetch"
+    make
+}
+
+package() {
+    cd "$srcdir/gpufetch"
+    make DESTDIR="$pkgdir" PREFIX=/usr install
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}
