@@ -1,3 +1,4 @@
+#include "config.h"
 #include "gpu.h"
 #include "gpu_db.h"
 #include "printer.h"
@@ -8,7 +9,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#define GPUFETCH_VERSION "0.2.0"
+#define GPUFETCH_VERSION "0.3.0"
 
 static void print_usage(const char *prog) {
     printf("Usage: %s [OPTIONS]\n\n"
@@ -18,6 +19,9 @@ static void print_usage(const char *prog) {
            "  -a, --all                  Show all detected GPUs\n"
            "  -l, --list                 List detected GPUs in compact form\n"
            "  -f, --fake [n|a|i] [name]  Fake/lookup GPU (e.g. -f n gtx 550 ti, or -f n)\n"
+           "  -c, --config <path>        Use custom config file (JSONC)\n"
+           "      --gen-config           Generate ~/.config/gpufetch/config.jsonc\n"
+           "      --gen-config-force     Overwrite ~/.config/gpufetch/config.jsonc\n"
            "      --update-db            Force refresh of cached GPU database\n"
            "      --no-color             Disable ANSI colors\n"
            "  -v, --version              Show version\n"
@@ -31,8 +35,11 @@ int main(int argc, char **argv) {
     bool list_only = false;
     bool fake_mode = false;
     bool force_update = false;
+    bool gen_config = false;
+    bool gen_config_force = false;
     bool use_color = isatty(STDOUT_FILENO) != 0;
 
+    const char *config_path = NULL;
     GpuVendor fake_vendor = GPU_VENDOR_UNKNOWN;
     char fake_query[256] = {0};
 
@@ -49,8 +56,19 @@ int main(int argc, char **argv) {
             list_only = true;
         } else if (strcmp(argv[i], "--update-db") == 0) {
             force_update = true;
+        } else if (strcmp(argv[i], "--gen-config") == 0) {
+            gen_config = true;
+        } else if (strcmp(argv[i], "--gen-config-force") == 0) {
+            gen_config = true;
+            gen_config_force = true;
         } else if (strcmp(argv[i], "--no-color") == 0) {
             use_color = false;
+        } else if (strcmp(argv[i], "-c") == 0 || strcmp(argv[i], "--config") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "Error: %s requires a file path\n", argv[i]);
+                return 1;
+            }
+            config_path = argv[++i];
         } else if (strcmp(argv[i], "-g") == 0 || strcmp(argv[i], "--gpu") == 0) {
             if (i + 1 >= argc) {
                 fprintf(stderr, "Error: %s requires an index argument\n", argv[i]);
@@ -63,13 +81,11 @@ int main(int argc, char **argv) {
                 fprintf(stderr, "Error: %s requires a vendor (n/a/i) and/or GPU name\n", argv[i]);
                 return 1;
             }
-            /* Check if next token is a vendor shorthand */
             GpuVendor v = gpu_db_parse_vendor(argv[i + 1]);
             if (v != GPU_VENDOR_UNKNOWN) {
                 fake_vendor = v;
                 i++;
             }
-            /* Concatenate remaining non-flag tokens into fake_query */
             while (i + 1 < argc && argv[i + 1][0] != '-') {
                 if (fake_query[0] != '\0') {
                     strncat(fake_query, " ", sizeof(fake_query) - strlen(fake_query) - 1);
@@ -84,10 +100,17 @@ int main(int argc, char **argv) {
         }
     }
 
+    if (gen_config) {
+        return config_generate_default(config_path, gen_config_force) ? 0 : 1;
+    }
+
+    GpufetchConfig cfg;
+    config_load(&cfg, config_path);
+
     if (fake_mode) {
         GpuInfo fake_gpu;
         gpu_db_lookup_fake(fake_vendor, fake_query, force_update, &fake_gpu);
-        print_gpu_info(&fake_gpu, use_color);
+        print_gpu_info(&fake_gpu, &cfg, use_color);
         return 0;
     }
 
@@ -110,7 +133,7 @@ int main(int argc, char **argv) {
 
     if (show_all) {
         for (int i = 0; i < count; i++) {
-            print_gpu_info(&list.gpus[i], use_color);
+            print_gpu_info(&list.gpus[i], &cfg, use_color);
         }
         return 0;
     }
@@ -120,6 +143,6 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    print_gpu_info(&list.gpus[gpu_index], use_color);
+    print_gpu_info(&list.gpus[gpu_index], &cfg, use_color);
     return 0;
 }

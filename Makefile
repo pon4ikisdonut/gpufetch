@@ -7,7 +7,7 @@ PREFIX  ?= /usr/local
 BINDIR  := $(DESTDIR)$(PREFIX)/bin
 
 TARGET  := gpufetch
-SRCS    := src/main.c src/gpu.c src/gpu_db.c src/ascii.c src/printer.c
+SRCS    := src/main.c src/gpu.c src/gpu_db.c src/ascii.c src/printer.c src/config.c
 OBJS    := $(SRCS:.c=.o)
 
 .PHONY: all clean install uninstall
